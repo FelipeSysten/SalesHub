@@ -10,7 +10,6 @@ export const storageService = {
       if (error) throw error;
       return { data: data || [], error: null };
     } catch (e: any) {
-      console.error("Erro ao buscar colaboradores:", e);
       return { data: [], error: e.message };
     }
   },
@@ -21,56 +20,81 @@ export const storageService = {
       if (error) throw error;
       return { success: true, error: null };
     } catch (e: any) {
-      console.error("Erro ao salvar colaborador:", e);
       return { success: false, error: e.message };
     }
   },
 
   deleteCollaborator: async (id: string): Promise<{ success: boolean, error: string | null }> => {
     try {
-      // Tenta excluir o colaborador pelo ID
-      const { error, status } = await supabase
-        .from('collaborators')
-        .delete()
-        .eq('id', id);
-      
-      if (error) {
-        console.error("Erro Supabase na exclusão:", error);
-        return { success: false, error: error.message };
-      }
-
-      // No Supabase, se o RLS bloquear ou se a linha não existir, o erro pode ser nulo mas o status é 204.
-      // Se houver erro de foreign key, ele cairá no bloco acima.
+      const { error } = await supabase.from('collaborators').delete().eq('id', id);
+      if (error) throw error;
       return { success: true, error: null };
     } catch (e: any) {
-      console.error("Erro inesperado na exclusão:", e);
       return { success: false, error: e.message };
     }
   },
 
   // Registros de Vendas
-  getRecords: async (): Promise<{ data: SaleRecord[], error: string | null }> => {
+  getRecords: async (month?: number, year?: number): Promise<{ data: SaleRecord[], error: string | null }> => {
     try {
-      const { data, error } = await supabase
+      let query = supabase
         .from('sales_records')
-        .select('*, collaborators(name)')
-        .order('timestamp', { ascending: false });
+        .select('*, collaborators(name)');
+
+      if (month !== undefined && year !== undefined) {
+        const startDate = new Date(year, month, 1).toISOString().split('T')[0];
+        const endDate = new Date(year, month + 1, 0).toISOString().split('T')[0];
+        query = query.gte('timestamp', startDate).lte('timestamp', endDate);
+      }
+
+      const { data, error } = await query.order('timestamp', { ascending: false });
       
       if (error) throw error;
       return { data: data || [], error: null };
     } catch (e: any) {
-      console.error("Erro ao buscar registros:", e);
       return { data: [], error: e.message };
     }
   },
   
-  saveRecord: async (record: Omit<SaleRecord, 'id' | 'timestamp' | 'collaborators'>): Promise<{ success: boolean, error: string | null }> => {
+  saveRecord: async (record: any): Promise<{ success: boolean, error: string | null }> => {
     try {
-      const { error } = await supabase.from('sales_records').insert([record]);
+      const finalRecord = { ...record };
+      
+      // Converter entry_date em timestamp e remover do objeto final para não dar erro de coluna inexistente no DB
+      if (finalRecord.entry_date) {
+        finalRecord.timestamp = new Date(finalRecord.entry_date + 'T12:00:00Z').toISOString();
+        delete finalRecord.entry_date;
+      }
+      
+      const { error } = await supabase.from('sales_records').insert([finalRecord]);
       if (error) throw error;
       return { success: true, error: null };
     } catch (e: any) {
-      console.error("Erro ao salvar registro:", e);
+      return { success: false, error: e.message };
+    }
+  },
+
+  updateRecord: async (id: string, record: any): Promise<{ success: boolean, error: string | null }> => {
+    try {
+      const finalRecord = { ...record };
+      
+      // Converter entry_date em timestamp e limpar metadados de UI
+      if (finalRecord.entry_date) {
+        finalRecord.timestamp = new Date(finalRecord.entry_date + 'T12:00:00Z').toISOString();
+        delete finalRecord.entry_date;
+      }
+      
+      delete finalRecord.collaborators;
+      delete finalRecord.id; // Garantir que o ID não está no payload de update
+      
+      const { error } = await supabase
+        .from('sales_records')
+        .update(finalRecord)
+        .eq('id', id);
+      
+      if (error) throw error;
+      return { success: true, error: null };
+    } catch (e: any) {
       return { success: false, error: e.message };
     }
   },
@@ -81,7 +105,6 @@ export const storageService = {
       if (error) throw error;
       return { success: true, error: null };
     } catch (e: any) {
-      console.error("Erro ao excluir registro:", e);
       return { success: false, error: e.message };
     }
   }

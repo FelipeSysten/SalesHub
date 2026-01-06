@@ -8,7 +8,7 @@ export interface Collaborator {
 export interface SaleRecord {
   id: string;
   collaborator_id: string;
-  collaborators?: { name: string }; // Para joins do Supabase
+  collaborators?: { name: string };
   individual_goal: number;
   achieved_value: number;
   rejection_rate: number;
@@ -16,7 +16,8 @@ export interface SaleRecord {
   individual_projection: number;
   unit_goal: number;
   growth_rate: number;
-  timestamp: string;
+  timestamp: string; // ISO string para data e hora
+  entry_date: string; // YYYY-MM-DD para filtragem diária fácil
 }
 
 export type ViewType = 'form' | 'dashboard' | 'collaborators';
