@@ -1,0 +1,5 @@
+{
+  "name": "CallCenter Performance Hub",
+  "description": "Uma aplicação robusta para gestão de performance de vendas em call-center, permitindo o registro de metas, acompanhamento de resultados e visualização analítica através de dashboards interativos.",
+  "requestFramePermissions": []
+}
